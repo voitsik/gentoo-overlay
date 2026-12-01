@@ -5,6 +5,9 @@
     <email>voitsik@gmail.com</email>
     <name>Petr Voitsik</name>
   </maintainer>
+  <use>
+    <flag name="jax">Add JAX backend support</flag>
+  </use>
   <upstream>
     <remote-id type="pypi">pytensor</remote-id>
     <maintainer status="unknown">
