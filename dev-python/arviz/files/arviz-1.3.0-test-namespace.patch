@@ -1,0 +1,33 @@
+Check re-export identity so that Plotly objects exported by arviz-plots
+pass the same namespace test as the other ArviZ exports.
+
+--- a/tests/test_namespace.py
++++ b/tests/test_namespace.py
+@@ -34,6 +34,8 @@
+ def test_aliases():
+     # These are xarray aliases exposed for user convenience
+     xarray_aliases = {"from_netcdf", "from_zarr", "InferenceData"}
++    packages = (arviz_base, arviz_stats, arviz_plots)
++    missing = object()
+ 
+     for obj_name in dir(az):
+         if not obj_name.startswith("_") and obj_name not in ["info", "MigrationWarning"]:
+@@ -43,15 +45,9 @@
+                 # from_netcdf and from_zarr are xarray.open_datatree aliases
+                 continue
+ 
+-            if hasattr(obj, "__module__"):
+-                orig_lib = obj.__module__.split(".")[0]
+-            elif hasattr(obj, "__package__"):
+-                orig_lib = obj.__package__
+-            else:
+-                pytest.fail(obj_name)
+-
+-            assert orig_lib.startswith("arviz"), obj_name
+-            assert orig_lib != "arviz", obj_name
++            assert any(
++                obj is getattr(package, obj_name, missing) for package in packages
++            ), obj_name
+ 
+ 
+ def test_from_netcdf_alias():
