@@ -1,0 +1,69 @@
+Respect the backend skip options when importing and testing optional backends.
+
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -64,6 +64,9 @@
+ @pytest.fixture(scope="function")
+ def clean_plots(request, save_figs):
+     """Close plots after each test, saving too if --save is specified during test invocation."""
++
++    if request.config.getoption("--skip-mpl"):
++        return
+ 
+     def fin():
+         if ("backend" in request.fixturenames) and any(
+--- a/tests/test_backend.py
++++ b/tests/test_backend.py
+@@ -14,15 +14,12 @@
+ ]
+ 
+ 
+-@pytest.fixture(scope="module")
+-def decorated_dealiasers():
+-    out = {}
+-    for backend in ["matplotlib", "bokeh", "plotly"]:
+-        plot_bknd = import_module(f"arviz_plots.backend.{backend}")
+-        out[backend] = create_aesthetic_handlers(
+-            plot_bknd.get_default_aes, plot_bknd.get_background_color
+-        )(lambda **kwargs: kwargs)
+-    return out
++@pytest.fixture
++def decorated_dealiaser(backend, check_skips):
++    plot_bknd = import_module(f"arviz_plots.backend.{backend}")
++    return create_aesthetic_handlers(
++        plot_bknd.get_default_aes, plot_bknd.get_background_color
++    )(lambda **kwargs: kwargs)
+ 
+ 
+ # no dealiasing in none backend
+@@ -36,8 +33,8 @@
+             {"color": "B2", "linestyle": "C3"},
+         ],
+     )
+-    def test_alias_expansion(self, decorated_dealiasers, backend, in_dict):
+-        out_dict = decorated_dealiasers[backend](**in_dict)
++    def test_alias_expansion(self, decorated_dealiaser, in_dict):
++        out_dict = decorated_dealiaser(**in_dict)
+         assert all(key in out_dict for key in in_dict)
+         assert all(out_dict[key] != value for key, value in in_dict.items())
+ 
+@@ -48,7 +45,7 @@
+             {"color": "B4", "linestyle": "linestyle_3"},
+         ],
+     )
+-    def test_passthrough(self, decorated_dealiasers, backend, in_dict):
+-        out_dict = decorated_dealiasers[backend](**in_dict)
++    def test_passthrough(self, decorated_dealiaser, in_dict):
++        out_dict = decorated_dealiaser(**in_dict)
+         assert all(key in out_dict for key in in_dict)
+         assert all(out_dict[key] == value for key, value in in_dict.items())
+--- a/tests/test_plot_collection.py
++++ b/tests/test_plot_collection.py
+@@ -269,6 +269,7 @@
+         assert aes_dt["y"]["eta"].max() == (3 + 3 * 7 + 3 * 7 * 4 - 1)
+ 
+ 
++@pytest.mark.usefixtures("check_skips")
+ class TestSaveFigures:
+     @pytest.mark.parametrize(
+         "backend",
