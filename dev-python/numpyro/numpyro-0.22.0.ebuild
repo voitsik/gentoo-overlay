@@ -65,10 +65,8 @@ python_test() {
 		# Requires funsor
 		'test/infer/test_mcmc.py::test_discrete_site_without_infer_enumerate'
 		'test/test_pickle.py::test_pickle_hmc_enumeration'
-		# Requires tensorflow_probability
-		'test/test_distributions_util.py::test_no_tracer_leak_at_lazy_property_sample'
-		# Failed: DID NOT RAISE UserWarning
-		'test/test_distributions.py::test_interval_censored_validate_sample'
+		# Truncated StudentT sampling requires tensorflow_probability
+		'test/test_distributions_util.py::test_no_tracer_leak_at_lazy_property_sample[<lambda>2]'
 	)
 
 	# test-inference
