@@ -1,0 +1,15 @@
+Backport the test tolerance fix from https://github.com/pyro-ppl/numpyro/pull/2283.
+
+--- a/test/test_distributions.py
++++ b/test/test_distributions.py
+@@ -2041,7 +2041,9 @@ def test_zero_inflated_logits_probs_agree():
+     zi_logits = dist.ZeroInflatedDistribution(d, gate_logits=gate_logits)
+     zi_probs = dist.ZeroInflatedDistribution(d, gate=gate_probs)
+     sample = np.random.randint(0, 20, (1000, 100))
+-    assert_allclose(zi_probs.log_prob(sample), zi_logits.log_prob(sample))
++    # Algebraically identical, so only float32 rounding differs; the default rtol
++    # of 1e-7 is below float32 epsilon.
++    assert_allclose(zi_probs.log_prob(sample), zi_logits.log_prob(sample), rtol=1e-6)
+
+
+ @pytest.mark.parametrize("rate", [0.1, 0.5, 0.9, 1.0, 1.1, 2.0, 10.0])
