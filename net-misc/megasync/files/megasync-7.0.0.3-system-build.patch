@@ -1,0 +1,89 @@
+Use the system layout and dependencies when building without vcpkg.
+Do not download the SDK's clang-format configuration at configure time.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -62,8 +62,5 @@
+ # Load common and per platform configuration for the project
+ include(desktopapp_configuration)
+ 
+ # Load the MEGA targets
+ add_subdirectory(src)
+-
+-include(get_clang_format)
+-get_clang_format()
+--- a/cmake/modules/desktopapp_configuration.cmake
++++ b/cmake/modules/desktopapp_configuration.cmake
+@@ -23,23 +23,6 @@ if (MSVC)
+ endif()
+ 
+ if(UNIX AND NOT APPLE)
+-    # Set rpath and location for dirs accordingly:
+-    # If CMAKE_INSTALL_PREFIX is set (not default), it will set rpath to such prefix plus /opt/....
+-    # If CMAKE_INSTALL_PREFIX is not set (default), it will set rpath to /opt/....
+-    # Note: using cmake --install --prefix /some/prefix will keep the RPATH as configured above.
+-    #       Used for building packages: in which install dir is a path construction folder that will not be there in packages
+-
+-    set(CMAKE_INSTALL_LIBDIR "opt/megasync/lib") # override default "lib" from GNUInstallDirs
+-    set(CMAKE_INSTALL_BINDIR "usr/bin") # override default "bin" from GNUInstallDirs
+-
+-    # Override CMAKE_INSTALL_PREFIX
+-    if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT) # In consecutive runs it will always be undef/false
+-        message(STATUS "Overriding default CMAKE_INSTALL_PREFIX")
+-        set(CMAKE_INSTALL_PREFIX "" CACHE PATH "" FORCE) # Set value in cache for consecutive runs
+-    endif()
+-
+-    list(APPEND CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
+-
+     message(STATUS "Current installation path for ${PROJECT_NAME} project: \"${CMAKE_INSTALL_PREFIX}\"")
+ 
+ endif()
+--- a/src/MEGASync/CMakeLists.txt
++++ b/src/MEGASync/CMakeLists.txt
+@@ -2,7 +2,7 @@
+ # MEGA Desktop App
+ #
+ 
+-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickControls2 QuickWidgets Svg LinguistTools StateMachine)
++find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Concurrent Gui Network Qml Quick QuickControls2 QuickWidgets Svg LinguistTools StateMachine)
+ # Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
+ # and Qt 6.10 no longer defines them through the public ones.
+ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+@@ -164,6 +164,7 @@ target_link_libraries(MEGAsync
+     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad>
+     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad_client>
+     Qt6::Widgets
++    Qt6::Concurrent
+     Qt6::Core
+     Qt6::Gui
+     Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
+@@ -207,16 +208,6 @@ if (UNIX AND NOT APPLE)
+         install(TARGETS gfxworker RUNTIME) # In CMAKE_INSTALL_LIBDIR directory
+     endif()
+ 
+-    set(vcpkg_lib_folder "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<$<CONFIG:Debug>:debug/>lib/")
+-
+-    install(DIRECTORY "${vcpkg_lib_folder}"
+-        TYPE LIB # In CMAKE_INSTALL_LIBDIR directory
+-        FILES_MATCHING
+-        PATTERN "*.so*"
+-        PATTERN "manual-link" EXCLUDE
+-        PATTERN "pkgconfig" EXCLUDE
+-    )
+-
+     if(DEPLOY_QT_LIBRARIES)
+         include(desktopapp_deploy_qt)
+     endif()
+--- a/src/MEGASync/mega/cmake/modules/sdklib_libraries.cmake
++++ b/src/MEGASync/mega/cmake/modules/sdklib_libraries.cmake
+@@ -109,6 +109,10 @@ macro(load_sdklib_libraries)
+ 
+         find_package(PkgConfig REQUIRED) # For libraries loaded using pkg-config
+ 
++        # The desktop app and gfxworker also use zlib for their log files.
++        find_package(ZLIB REQUIRED)
++        target_link_libraries(SDKlib PUBLIC ZLIB::ZLIB)
++
+         pkg_check_modules(cryptopp REQUIRED IMPORTED_TARGET libcryptopp)
+         target_link_libraries(SDKlib PUBLIC PkgConfig::cryptopp) # TODO: Private for SDK core
+ 
